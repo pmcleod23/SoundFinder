@@ -4,7 +4,7 @@ Find your phone by whistling. SoundFinder listens in the background for a whistl
 
 Built for the Samsung Galaxy S26; runs on any Android 14+ phone.
 
-**Current version:** 1.5 — download the APK from [Releases](https://github.com/pmcleod23/SoundFinder/releases).
+**Current version:** 1.5.1 — download the APK from [Releases](https://github.com/pmcleod23/SoundFinder/releases).
 
 ---
 
@@ -21,6 +21,7 @@ Built for the Samsung Galaxy S26; runs on any Android 14+ phone.
 - **Setup checklist** — the app shows which permissions and battery settings still need attention.
 - **Simple main screen** — one big ON/OFF button; everything else is under the ☰ menu.
 - **Follows your phone's theme** — light or dark, with your wallpaper colours.
+- **App icon** — white phone with sound waves on orange; supports One UI / Android themed icons.
 - **Version shown on screen** — next to the title, so you can tell at a glance which build is installed.
 - **Private by design** — no internet permission. Audio is analysed on the phone in real time and never recorded, stored or sent anywhere.
 
