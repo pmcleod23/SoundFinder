@@ -1,16 +1,17 @@
 # SoundFinder
 
-Find your phone by whistling. SoundFinder listens in the background for a whistle and, when it hears one, sounds an alarm — even if the phone is on silent — so you can follow the sound to it.
+Find your phone by whistling or clapping. SoundFinder listens in the background for a whistle (or three claps) and, when it hears one, sounds an alarm — even if the phone is on silent — so you can follow the sound to it.
 
 Built for the Samsung Galaxy S26; runs on any Android 14+ phone.
 
-**Current version:** 1.5.1 — download the APK from [Releases](https://github.com/pmcleod23/SoundFinder/releases).
+**Current version:** 1.6 — download the APK from [Releases](https://github.com/pmcleod23/SoundFinder/releases).
 
 ---
 
 ## Features
 
 - **Whistle detection** — listens for a sustained, steady whistle (~½ second) and ignores speech, music and most household noise.
+- **Clap detection** — or choose three even claps within about 2 seconds, with Low / Normal / High sensitivity. Knocks, thuds, speech and running water are ignored.
 - **Loud alarm** — plays on the alarm channel at full volume, so it sounds through silent mode and Do Not Disturb. Your original alarm volume is restored afterwards.
 - **Built-in voice alert** — "I'm over here" by default, or pick any phone sound or audio file.
 - **Stops when picked up** — the alarm ends as soon as you lift the phone (can be turned off).
@@ -34,6 +35,7 @@ Built for the Samsung Galaxy S26; runs on any Android 14+ phone.
 | **Listener** | A foreground service reads the microphone at 16 kHz and runs each ~64 ms frame through an FFT. |
 | **Whistle detector** | A frame counts as "whistle" when one pitch in the 800–4000 Hz range dominates (tonality ≥ 0.45) and is loud enough (≥ −50 dBFS). Whistle frames must continue for 500 ms with a steady pitch before the alarm fires; a 3 s cooldown prevents repeats. |
 | **Alarm** | Plays the chosen sound with vibration and a high-priority notification. Short clips repeat with a short pause. |
+| **Clap detector** | Works in 8 ms slices. A clap must rise sharply above the background noise, die away within 150 ms, and be bright (high-frequency, unlike a knock or door thud). Three claps with gaps of 0.15–0.8 s, within 2× of each other, start the alarm; 3 s cooldown. |
 | **Pickup detector** | Watches the accelerometer while the alarm sounds; a tilt of 25° or more, or a sharp movement, stops the alarm. |
 | **Flashlight** | Blinks at 1.25 Hz — below the 3 Hz photosensitivity threshold. |
 | **Alarm screen** | Opened by the notification's full-screen intent, so it appears over the lock screen without unlocking. Alternates white/black at 1.25 Hz at full brightness (that window only), and closes when the alarm stops. |
@@ -75,7 +77,7 @@ Then tap the big **OFF** button so it reads **ON**. A "SoundFinder is listening"
 
 | Permission | Why |
 |---|---|
-| Microphone | Hear the whistle |
+| Microphone | Hear the whistle or claps |
 | Foreground service (microphone) | Keep listening while the app is closed |
 | Notifications | Alarm notification and "I found it" button |
 | Vibrate | Vibrate with the alarm |
@@ -111,8 +113,7 @@ Release builds are signed with **Build → Generate Signed App Bundle / APK**. T
 | Version | Planned |
 |---|---|
 | Next (waiting on sound clips) | More built-in alert sounds · a one-time "found it" sound on pickup |
-| 1.6 | Optional photo clue: front + rear photo sent by text to a chosen number (off by default) |
-| 1.7 | Clap trigger |
+| 1.7 | Optional photo clue: front + rear photo sent by text to a chosen number (off by default) |
 | 1.8 | Custom recorded word trigger |
 
 ---

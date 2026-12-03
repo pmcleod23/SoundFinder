@@ -26,16 +26,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -51,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -132,6 +136,7 @@ fun MainScreen(resumeTick: Int, onMenu: () -> Unit) {
         ) {
             // Setup stays on the main screen until it's done: listening won't work without it.
             val flashScreen = remember(resumeTick) { Prefs.flashScreen(context) }
+            val trigger = remember(resumeTick) { Prefs.trigger(context) }
             val setupDone = remember(resumeTick) { setupComplete(context) }
             if (!setupDone) SetupSection(resumeTick, flashScreen)
 
@@ -170,7 +175,7 @@ fun MainScreen(resumeTick: Int, onMenu: () -> Unit) {
             }
 
             Text(
-                if (running) "Listening for whistles" else "Tap to start listening",
+                if (!running) "Tap to start listening" else if (trigger == Prefs.Trigger.CLAP) "Listening for 3 claps" else "Listening for whistles",
                 style = MaterialTheme.typography.titleMedium
             )
             if (status.isNotEmpty()) Text(status, color = MaterialTheme.colorScheme.error)
@@ -183,7 +188,7 @@ fun MainScreen(resumeTick: Int, onMenu: () -> Unit) {
                     ) {
                         Text("Mic level", style = MaterialTheme.typography.labelMedium)
                         LinearProgressIndicator(progress = { level }, modifier = Modifier.fillMaxWidth())
-                        Text("Whistles detected: $detections")
+                        Text("Times heard: $detections")
                         lastDetection?.let {
                             Text("Last: " + DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(it)))
                         }
@@ -210,6 +215,8 @@ fun SettingsScreen(resumeTick: Int, onBack: () -> Unit) {
     var playSound by remember { mutableStateOf(Prefs.playSound(context)) }
     var vibrate by remember { mutableStateOf(Prefs.vibrate(context)) }
     var flashScreen by remember { mutableStateOf(Prefs.flashScreen(context)) }
+    var trigger by remember { mutableStateOf(Prefs.trigger(context)) }
+    var clapSensitivity by remember { mutableStateOf(Prefs.clapSensitivity(context)) }
 
     // System sound picker (alarms, ringtones, notifications already on the phone).
     val ringtonePicker = rememberLauncherForActivityResult(
@@ -260,6 +267,44 @@ fun SettingsScreen(resumeTick: Int, onBack: () -> Unit) {
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            SettingsCard("Listen for") {
+                ChoiceRow("Whistle", "One steady note for about half a second",
+                    selected = trigger == Prefs.Trigger.WHISTLE) {
+                    trigger = Prefs.Trigger.WHISTLE; Prefs.setTrigger(context, trigger)
+                }
+                ChoiceRow("3 claps", "Clap-clap-clap, evenly, within about 2 seconds",
+                    selected = trigger == Prefs.Trigger.CLAP) {
+                    trigger = Prefs.Trigger.CLAP; Prefs.setTrigger(context, trigger)
+                }
+                if (trigger == Prefs.Trigger.CLAP) {
+                    Text("Clap sensitivity", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            ClapDetector.Sensitivity.LOW to "Low",
+                            ClapDetector.Sensitivity.NORMAL to "Normal",
+                            ClapDetector.Sensitivity.HIGH to "High",
+                        ).forEach { (s, label) ->
+                            FilterChip(
+                                selected = clapSensitivity == s,
+                                onClick = { clapSensitivity = s; Prefs.setClapSensitivity(context, s) },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                    Text(
+                        when (clapSensitivity) {
+                            ClapDetector.Sensitivity.LOW -> "Only loud claps close by. Fewest false alarms."
+                            ClapDetector.Sensitivity.NORMAL -> "Normal claps across a room."
+                            ClapDetector.Sensitivity.HIGH -> "Softer or farther claps. More false alarms."
+                        },
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Text("Changes apply straight away, even while listening.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+
             SettingsCard("Alarm sound") {
                 Text(alarmName, style = MaterialTheme.typography.bodyLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -364,6 +409,22 @@ private fun SettingsCard(title: String, content: @Composable ColumnScope.() -> U
         ) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             content()
+        }
+    }
+}
+
+@Composable
+private fun ChoiceRow(title: String, detail: String, selected: Boolean, onSelect: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Column(modifier = Modifier.padding(start = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(detail, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

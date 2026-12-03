@@ -26,8 +26,8 @@ import kotlin.math.sqrt
 /**
  * Foreground service that owns the microphone.
  *
- * Step 4 scope: capture audio continuously and publish a live input level, so we can
- * prove background listening works. Whistle detection plugs into processBuffer() next.
+ * Captures audio continuously, publishes a live input level, and runs the chosen
+ * detector (whistle or 3 claps) on each frame. A detection starts the alarm.
  */
 class ListenerService : Service() {
 
@@ -60,7 +60,11 @@ class ListenerService : Service() {
         val lastDetection: StateFlow<Long?> = _lastDetection.asStateFlow()
     }
 
-    private val detector = WhistleDetector(sampleRate = SAMPLE_RATE, frameSize = FRAME_SIZE)
+    private var detector = WhistleDetector(sampleRate = SAMPLE_RATE, frameSize = FRAME_SIZE)
+    private var clapDetector = ClapDetector(SAMPLE_RATE)
+    private var clapSensitivity = ClapDetector.Sensitivity.NORMAL
+    /** Trigger in use; read from settings each frame so a change applies without restarting. */
+    private var trigger = Prefs.Trigger.WHISTLE
 
     @Volatile private var active = false
     private var captureThread: Thread? = null
@@ -75,6 +79,7 @@ class ListenerService : Service() {
 
         // Must call startForeground() promptly after startForegroundService(), with the
         // microphone type declared in the manifest, or Android stops the app.
+        trigger = Prefs.trigger(this)
         createNotificationChannel()
         startForeground(
             NOTIFICATION_ID,
@@ -154,19 +159,40 @@ class ListenerService : Service() {
             return
         }
 
-        val detected = detector.process(frame, n)
-        val info = detector.lastFrame
-        _pitchHz.value = if (info.tonal) info.pitchHz.toInt() else null
+        // Pick up Settings changes (in-memory reads; cheap at 15 per second).
+        val wanted = Prefs.trigger(this)
+        if (wanted != trigger) {
+            trigger = wanted
+            detector = WhistleDetector(sampleRate = SAMPLE_RATE, frameSize = FRAME_SIZE)
+            clapDetector = ClapDetector(SAMPLE_RATE, clapSensitivity)
+            _pitchHz.value = null
+            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
+        }
+        val sens = Prefs.clapSensitivity(this)
+        if (sens != clapSensitivity) {
+            clapSensitivity = sens
+            clapDetector = ClapDetector(SAMPLE_RATE, sens)
+        }
+
+        val detected = when (trigger) {
+            Prefs.Trigger.WHISTLE -> {
+                val hit = detector.process(frame, n)
+                val info = detector.lastFrame
+                _pitchHz.value = if (info.tonal) info.pitchHz.toInt() else null
+                if (hit) Log.i(TAG, "Whistle detected at ~${info.pitchHz.toInt()} Hz")
+                hit
+            }
+            Prefs.Trigger.CLAP -> {
+                val hit = clapDetector.process(frame, n)
+                if (hit) Log.i(TAG, "Three claps detected")
+                hit
+            }
+        }
         if (detected) {
-            Log.i(TAG, "Whistle detected at ~${info.pitchHz.toInt()} Hz")
             _detections.value += 1
             _lastDetection.value = System.currentTimeMillis()
-            onWhistle()
+            Alarm.start(this)
         }
-    }
-
-    private fun onWhistle() {
-        Alarm.start(this)
     }
 
     override fun onDestroy() {
@@ -182,7 +208,7 @@ class ListenerService : Service() {
     private fun createNotificationChannel() {
         val channel = NotificationChannel(
             CHANNEL_ID, "Listening", NotificationManager.IMPORTANCE_LOW
-        ).apply { description = "Shown while SoundFinder is listening for your whistle" }
+        ).apply { description = "Shown while SoundFinder is listening" }
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
@@ -200,7 +226,7 @@ class ListenerService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("SoundFinder is listening")
-            .setContentText("Whistle to find your phone")
+            .setContentText(if (trigger == Prefs.Trigger.CLAP) "Clap 3 times to find your phone" else "Whistle to find your phone")
             .setOngoing(true)
             .setContentIntent(openApp)
             .addAction(0, "Stop", stop)

@@ -238,7 +238,7 @@ object Alarm {
         val builder = NotificationCompat.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("Here I am!")
-            .setContentText("Whistle detected - tap \"I found it\" to stop")
+            .setContentText("Heard you - tap \"I found it\" to stop")
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setOngoing(true)

@@ -64,6 +64,23 @@ object Prefs {
     fun flashScreen(ctx: Context): Boolean = sp(ctx).getBoolean(KEY_SCREEN_FLASH, true)
     fun setFlashScreen(ctx: Context, on: Boolean) { sp(ctx).edit().putBoolean(KEY_SCREEN_FLASH, on).apply() }
 
+    enum class Trigger { WHISTLE, CLAP }
+
+    private const val KEY_TRIGGER = "trigger"
+    private const val KEY_CLAP_SENS = "clap_sensitivity"
+
+    fun trigger(ctx: Context): Trigger =
+        runCatching { Trigger.valueOf(sp(ctx).getString(KEY_TRIGGER, null) ?: "") }
+            .getOrDefault(Trigger.WHISTLE)
+    fun setTrigger(ctx: Context, t: Trigger) { sp(ctx).edit().putString(KEY_TRIGGER, t.name).apply() }
+
+    fun clapSensitivity(ctx: Context): ClapDetector.Sensitivity =
+        runCatching { ClapDetector.Sensitivity.valueOf(sp(ctx).getString(KEY_CLAP_SENS, null) ?: "") }
+            .getOrDefault(ClapDetector.Sensitivity.NORMAL)
+    fun setClapSensitivity(ctx: Context, s: ClapDetector.Sensitivity) {
+        sp(ctx).edit().putString(KEY_CLAP_SENS, s.name).apply()
+    }
+
     /** Remembers which runtime permissions we've already prompted for. */
     fun wasAsked(ctx: Context, permission: String): Boolean =
         sp(ctx).getBoolean("asked_$permission", false)
