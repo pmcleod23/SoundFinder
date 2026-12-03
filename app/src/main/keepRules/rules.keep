@@ -4,6 +4,12 @@
 # For more details, see
 #   https://d.android.com/r/tools/r8/keep-rules
 
+# v1.5 crash fix: R8 moved kotlin.collections.CollectionsKt__IteratorsJVMKt to the root
+# package but left its package-private superclass in kotlin.collections, so the release
+# build died at launch with IllegalAccessError. Keeping Kotlin's package names stops R8
+# from moving those classes across packages (names inside are still shortened).
+-keeppackagenames kotlin.**
+
 # If your project uses WebView with JS, uncomment the following
 # and specify the fully qualified class name to the JavaScript interface
 # class:

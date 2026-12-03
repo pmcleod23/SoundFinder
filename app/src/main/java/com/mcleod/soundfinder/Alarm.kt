@@ -98,40 +98,45 @@ object Alarm {
     }
 
     private fun startOnMain(ctx: Context) {
-        if (player != null) return
+        if (_playing.value) return
         appContext = ctx
 
-        // Raise the alarm stream to max; the original level is restored on stop.
-        val audio = ctx.getSystemService(AudioManager::class.java)
-        try {
-            savedVolume = audio.getStreamVolume(AudioManager.STREAM_ALARM)
-            audio.setStreamVolume(
-                AudioManager.STREAM_ALARM,
-                audio.getStreamMaxVolume(AudioManager.STREAM_ALARM),
-                0
-            )
-        } catch (e: SecurityException) {
-            Log.w(TAG, "Could not raise alarm volume", e)
-            savedVolume = null
+        if (Prefs.playSound(ctx)) {
+            // Raise the alarm stream to max; the original level is restored on stop.
+            val audio = ctx.getSystemService(AudioManager::class.java)
+            try {
+                savedVolume = audio.getStreamVolume(AudioManager.STREAM_ALARM)
+                audio.setStreamVolume(
+                    AudioManager.STREAM_ALARM,
+                    audio.getStreamMaxVolume(AudioManager.STREAM_ALARM),
+                    0
+                )
+            } catch (e: SecurityException) {
+                Log.w(TAG, "Could not raise alarm volume", e)
+                savedVolume = null
+            }
+
+            // Chosen sound -> built-in voice clip -> phone's default alarm, first one that plays.
+            player = tryPlay(ctx, Prefs.alarmUri(ctx))
+                ?: tryPlay(ctx, Prefs.builtInUri(ctx))
+                ?: tryPlay(ctx, Prefs.systemDefaultUri())
+            if (player == null) Log.e(TAG, "No playable alarm sound")
         }
 
-        // Chosen sound -> built-in voice clip -> phone's default alarm, first one that plays.
-        player = tryPlay(ctx, Prefs.alarmUri(ctx))
-            ?: tryPlay(ctx, Prefs.builtInUri(ctx))
-            ?: tryPlay(ctx, Prefs.systemDefaultUri())
-        if (player == null) Log.e(TAG, "No playable alarm sound")
+        if (Prefs.vibrate(ctx)) {
+            ctx.getSystemService(VibratorManager::class.java).defaultVibrator.vibrate(
+                VibrationEffect.createWaveform(longArrayOf(0, 800, 400), 0), // repeat from index 0
+                VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM)
+            )
+        }
 
-        ctx.getSystemService(VibratorManager::class.java).defaultVibrator.vibrate(
-            VibrationEffect.createWaveform(longArrayOf(0, 800, 400), 0), // repeat from index 0
-            VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM)
-        )
-
+        _playing.value = true // before the alarm screen opens, so it doesn't close itself at once
         showNotification(ctx)
+        if (Prefs.flashScreen(ctx)) openAlarmScreen(ctx)
         if (Prefs.stopOnPickup(ctx)) startPickupWatch(ctx)
         if (Prefs.flashOnAlarm(ctx)) {
             flashlight = Flashlight(ctx, main).also { it.start() }
         }
-        _playing.value = true
         main.postDelayed(autoStop, AUTO_STOP_MS)
     }
 
@@ -190,6 +195,27 @@ object Alarm {
         _playing.value = false
     }
 
+    private fun alarmScreenIntent(ctx: Context): PendingIntent =
+        PendingIntent.getActivity(
+            ctx, 3,
+            Intent(ctx, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE
+        )
+
+    /**
+     * Direct launch for when SoundFinder is on screen (e.g. Test alarm). From the background
+     * Android blocks this, and the notification's full-screen intent covers that case instead.
+     */
+    private fun openAlarmScreen(ctx: Context) {
+        try {
+            ctx.startActivity(
+                Intent(ctx, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (e: Exception) {
+            Log.i(TAG, "Alarm screen not opened directly; relying on full-screen intent", e)
+        }
+    }
+
     private fun showNotification(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
@@ -209,7 +235,7 @@ object Alarm {
             Intent(ctx, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE
         )
-        val n = NotificationCompat.Builder(ctx, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("Here I am!")
             .setContentText("Whistle detected - tap \"I found it\" to stop")
@@ -218,7 +244,12 @@ object Alarm {
             .setOngoing(true)
             .setContentIntent(open)
             .addAction(0, "I found it", found)
-            .build()
+        if (Prefs.flashScreen(ctx)) {
+            // With the screen off or locked, Android opens this activity straight away.
+            // With the phone unlocked and in use it shows a heads-up banner instead.
+            builder.setFullScreenIntent(alarmScreenIntent(ctx), true)
+        }
+        val n = builder.build()
         try {
             nm.notify(NOTIFICATION_ID, n)
         } catch (e: SecurityException) {

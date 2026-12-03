@@ -51,6 +51,19 @@ object Prefs {
         sp(ctx).edit().putBoolean(KEY_FLASH, on).apply()
     }
 
+    private const val KEY_SOUND = "play_sound"
+    private const val KEY_VIBRATE = "vibrate"
+    private const val KEY_SCREEN_FLASH = "flash_screen"
+
+    fun playSound(ctx: Context): Boolean = sp(ctx).getBoolean(KEY_SOUND, true)
+    fun setPlaySound(ctx: Context, on: Boolean) { sp(ctx).edit().putBoolean(KEY_SOUND, on).apply() }
+
+    fun vibrate(ctx: Context): Boolean = sp(ctx).getBoolean(KEY_VIBRATE, true)
+    fun setVibrate(ctx: Context, on: Boolean) { sp(ctx).edit().putBoolean(KEY_VIBRATE, on).apply() }
+
+    fun flashScreen(ctx: Context): Boolean = sp(ctx).getBoolean(KEY_SCREEN_FLASH, true)
+    fun setFlashScreen(ctx: Context, on: Boolean) { sp(ctx).edit().putBoolean(KEY_SCREEN_FLASH, on).apply() }
+
     /** Remembers which runtime permissions we've already prompted for. */
     fun wasAsked(ctx: Context, permission: String): Boolean =
         sp(ctx).getBoolean("asked_$permission", false)

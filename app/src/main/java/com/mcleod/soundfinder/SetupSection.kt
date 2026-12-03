@@ -2,6 +2,7 @@ package com.mcleod.soundfinder
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -31,15 +32,17 @@ import androidx.compose.ui.unit.dp
 fun setupComplete(context: Context): Boolean =
     granted(context, Manifest.permission.RECORD_AUDIO) &&
         granted(context, Manifest.permission.POST_NOTIFICATIONS) &&
-        batteryUnrestricted(context)
+        batteryUnrestricted(context) &&
+        (!Prefs.flashScreen(context) || fullScreenAllowed(context))
 
 /**
  * Setup checklist. `resumeTick` changes every time the app returns to the foreground,
  * so the ticks refresh after the user comes back from a system dialog or Settings.
  */
 @Composable
-fun SetupSection(resumeTick: Int, modifier: Modifier = Modifier) {
+fun SetupSection(resumeTick: Int, flashScreen: Boolean, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val fullScreenOk = remember(resumeTick) { fullScreenAllowed(context) }
     val micOk = remember(resumeTick) { granted(context, Manifest.permission.RECORD_AUDIO) }
     val notifOk = remember(resumeTick) { granted(context, Manifest.permission.POST_NOTIFICATIONS) }
     val batteryOk = remember(resumeTick) { batteryUnrestricted(context) }
@@ -90,6 +93,15 @@ fun SetupSection(resumeTick: Int, modifier: Modifier = Modifier) {
                 detail = "Stops Android pausing the listener to save battery.",
                 action = "Allow"
             ) { requestUnrestrictedBattery(context) }
+
+            if (flashScreen) {
+                SetupRow(
+                    done = fullScreenOk,
+                    title = "Full-screen alerts",
+                    detail = "Lets the flashing screen appear over the lock screen.",
+                    action = "Allow"
+                ) { requestFullScreen(context) }
+            }
 
             if (isSamsung) {
                 SetupRow(
@@ -158,6 +170,19 @@ private fun requestUnrestrictedBattery(context: Context) {
     context.startActivity(
         Intent(
             Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+            Uri.parse("package:${context.packageName}")
+        )
+    )
+}
+
+/** Android 14+: full-screen intents need the user's OK unless the app is a phone/alarm app. */
+private fun fullScreenAllowed(context: Context) =
+    context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+
+private fun requestFullScreen(context: Context) {
+    context.startActivity(
+        Intent(
+            Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
             Uri.parse("package:${context.packageName}")
         )
     )

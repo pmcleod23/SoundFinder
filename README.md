@@ -4,7 +4,7 @@ Find your phone by whistling. SoundFinder listens in the background for a whistl
 
 Built for the Samsung Galaxy S26; runs on any Android 14+ phone.
 
-**Current version:** 1.4 — download the APK from [Releases](https://github.com/pmcleod23/SoundFinder/releases).
+**Current version:** 1.5 — download the APK from [Releases](https://github.com/pmcleod23/SoundFinder/releases).
 
 ---
 
@@ -14,9 +14,13 @@ Built for the Samsung Galaxy S26; runs on any Android 14+ phone.
 - **Loud alarm** — plays on the alarm channel at full volume, so it sounds through silent mode and Do Not Disturb. Your original alarm volume is restored afterwards.
 - **Built-in voice alert** — "I'm over here" by default, or pick any phone sound or audio file.
 - **Stops when picked up** — the alarm ends as soon as you lift the phone (can be turned off).
-- **Flashlight blink** — the rear flashlight blinks during the alarm (can be turned off).
+- **Flashlight blink** — the rear flashlight blinks during the alarm.
+- **Full-screen flash** — the screen flashes white at full brightness, even over the lock screen, with a big "I found it" button.
+- **Choose your alerts** — sound, vibration, flashlight and screen flash each have their own switch (e.g. lights only, no sound). At least one always stays on.
 - **"I found it" button** — in the app and on the notification; the alarm also stops on its own after 30 seconds.
 - **Setup checklist** — the app shows which permissions and battery settings still need attention.
+- **Simple main screen** — one big ON/OFF button; everything else is under the ☰ menu.
+- **Follows your phone's theme** — light or dark, with your wallpaper colours.
 - **Version shown on screen** — next to the title, so you can tell at a glance which build is installed.
 - **Private by design** — no internet permission. Audio is analysed on the phone in real time and never recorded, stored or sent anywhere.
 
@@ -31,6 +35,7 @@ Built for the Samsung Galaxy S26; runs on any Android 14+ phone.
 | **Alarm** | Plays the chosen sound with vibration and a high-priority notification. Short clips repeat with a short pause. |
 | **Pickup detector** | Watches the accelerometer while the alarm sounds; a tilt of 25° or more, or a sharp movement, stops the alarm. |
 | **Flashlight** | Blinks at 1.25 Hz — below the 3 Hz photosensitivity threshold. |
+| **Alarm screen** | Opened by the notification's full-screen intent, so it appears over the lock screen without unlocking. Alternates white/black at 1.25 Hz at full brightness (that window only), and closes when the alarm stops. |
 
 The detectors are plain Kotlin with unit tests (`WhistleDetectorTest`, `PickupDetectorTest`).
 
@@ -56,11 +61,12 @@ Open the app and follow the **Setup** checklist:
 1. **Microphone** — required for listening.
 2. **Notifications** — shows the alarm and the "I found it" button.
 3. **Battery: Unrestricted** — stops Android from shutting the listener down.
-4. **Samsung only:** Settings → Battery → Background usage limits → **Never sleeping apps** → add SoundFinder.
+4. **Full-screen alerts** — lets the flashing screen appear over the lock screen (only shown if Flash screen is on).
+5. **Samsung only:** Settings → Battery → Background usage limits → **Never sleeping apps** → add SoundFinder.
 
-Then tap **Start listening**. A "SoundFinder is listening" notification stays visible while it's active — Android requires this for any app using the microphone in the background.
+Then tap the big **OFF** button so it reads **ON**. A "SoundFinder is listening" notification stays visible while it's active — Android requires this for any app using the microphone in the background.
 
-**Tip:** listening must be started from inside the app. After the phone restarts, open SoundFinder and tap Start listening again.
+**Tip:** listening must be started from inside the app. After the phone restarts, open SoundFinder and turn it back ON.
 
 ---
 
@@ -73,6 +79,7 @@ Then tap **Start listening**. A "SoundFinder is listening" notification stays vi
 | Notifications | Alarm notification and "I found it" button |
 | Vibrate | Vibrate with the alarm |
 | Ignore battery optimisations | Keep the listener running |
+| Full-screen intent | Show the flashing alarm screen over the lock screen |
 
 No internet, location, contacts, storage or camera access.
 
@@ -103,7 +110,6 @@ Release builds are signed with **Build → Generate Signed App Bundle / APK**. T
 | Version | Planned |
 |---|---|
 | Next (waiting on sound clips) | More built-in alert sounds · a one-time "found it" sound on pickup |
-| 1.5 | Lights-only mode · full-screen white flash during the alarm · visual refresh |
 | 1.6 | Optional photo clue: front + rear photo sent by text to a chosen number (off by default) |
 | 1.7 | Clap trigger |
 | 1.8 | Custom recorded word trigger |

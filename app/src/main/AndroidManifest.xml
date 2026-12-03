@@ -13,6 +13,9 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Lets the Setup checklist show the system "Allow unrestricted battery?" dialog. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Lets the alarm open the flashing screen over the lock screen. Android 14+ may require
+         the user to allow it in Settings (Setup checklist links there). -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <!-- Deliberately NO android.permission.INTERNET: audio cannot leave the device. -->
 
     <application
@@ -36,6 +39,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Full-screen flashing alarm; shows over the lock screen without unlocking it. -->
+        <activity
+            android:name=".AlarmActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.SoundFinder" />
 
         <service
             android:name=".ListenerService"
