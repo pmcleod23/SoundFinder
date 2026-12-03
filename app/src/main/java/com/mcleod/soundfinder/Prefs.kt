@@ -1,0 +1,65 @@
+package com.mcleod.soundfinder
+
+import android.content.Context
+import android.media.RingtoneManager
+import android.net.Uri
+
+/** Small settings store (SharedPreferences, private to the app). */
+object Prefs {
+    private const val FILE = "settings"
+    private const val KEY_URI = "alarm_uri"
+    private const val KEY_NAME = "alarm_name"
+
+    private fun sp(ctx: Context) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    const val BUILT_IN_NAME = "I'm over here (built-in)"
+
+    /** The voice clip packaged inside the APK (res/raw/im_over_here.mp3). */
+    fun builtInUri(ctx: Context): Uri =
+        Uri.parse("android.resource://${ctx.packageName}/${R.raw.im_over_here}")
+
+    /** Last-resort fallback: the phone's own default alarm sound. */
+    fun systemDefaultUri(): Uri =
+        RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+
+    /** The chosen sound; the built-in voice clip until the user picks something else. */
+    fun alarmUri(ctx: Context): Uri =
+        sp(ctx).getString(KEY_URI, null)?.let(Uri::parse) ?: builtInUri(ctx)
+
+    fun alarmName(ctx: Context): String =
+        sp(ctx).getString(KEY_NAME, null) ?: BUILT_IN_NAME
+
+    /** Back to the built-in clip (clears the saved choice). */
+    fun useBuiltIn(ctx: Context) {
+        sp(ctx).edit().remove(KEY_URI).remove(KEY_NAME).apply()
+    }
+
+    private const val KEY_STOP_ON_PICKUP = "stop_on_pickup"
+
+    fun stopOnPickup(ctx: Context): Boolean = sp(ctx).getBoolean(KEY_STOP_ON_PICKUP, true)
+
+    fun setStopOnPickup(ctx: Context, on: Boolean) {
+        sp(ctx).edit().putBoolean(KEY_STOP_ON_PICKUP, on).apply()
+    }
+
+    private const val KEY_FLASH = "flash_on_alarm"
+
+    fun flashOnAlarm(ctx: Context): Boolean = sp(ctx).getBoolean(KEY_FLASH, true)
+
+    fun setFlashOnAlarm(ctx: Context, on: Boolean) {
+        sp(ctx).edit().putBoolean(KEY_FLASH, on).apply()
+    }
+
+    /** Remembers which runtime permissions we've already prompted for. */
+    fun wasAsked(ctx: Context, permission: String): Boolean =
+        sp(ctx).getBoolean("asked_$permission", false)
+
+    fun markAsked(ctx: Context, permission: String) {
+        sp(ctx).edit().putBoolean("asked_$permission", true).apply()
+    }
+
+    fun setAlarm(ctx: Context, uri: Uri, name: String) {
+        sp(ctx).edit().putString(KEY_URI, uri.toString()).putString(KEY_NAME, name).apply()
+    }
+}
