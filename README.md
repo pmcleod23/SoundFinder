@@ -4,7 +4,7 @@ Find your phone by whistling. SoundFinder listens in the background for a whistl
 
 Built for the Samsung Galaxy S26; runs on any Android 14+ phone.
 
-**Current version:** 1.3
+**Current version:** 1.4 — download the APK from [Releases](https://github.com/pmcleod23/SoundFinder/releases).
 
 ---
 
@@ -17,6 +17,7 @@ Built for the Samsung Galaxy S26; runs on any Android 14+ phone.
 - **Flashlight blink** — the rear flashlight blinks during the alarm (can be turned off).
 - **"I found it" button** — in the app and on the notification; the alarm also stops on its own after 30 seconds.
 - **Setup checklist** — the app shows which permissions and battery settings still need attention.
+- **Version shown on screen** — next to the title, so you can tell at a glance which build is installed.
 - **Private by design** — no internet permission. Audio is analysed on the phone in real time and never recorded, stored or sent anywhere.
 
 ---
@@ -101,7 +102,7 @@ Release builds are signed with **Build → Generate Signed App Bundle / APK**. T
 
 | Version | Planned |
 |---|---|
-| 1.4 | Version number on screen · more built-in alert sounds · a one-time "found it" sound on pickup |
+| Next (waiting on sound clips) | More built-in alert sounds · a one-time "found it" sound on pickup |
 | 1.5 | Lights-only mode · full-screen white flash during the alarm · visual refresh |
 | 1.6 | Optional photo clue: front + rear photo sent by text to a chosen number (off by default) |
 | 1.7 | Clap trigger |

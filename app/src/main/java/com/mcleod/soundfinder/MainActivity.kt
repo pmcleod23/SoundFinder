@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Bundle
@@ -131,7 +132,19 @@ fun ListenerScreen(resumeTick: Int, modifier: Modifier = Modifier) {
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("SoundFinder", style = MaterialTheme.typography.headlineMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "SoundFinder",
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.alignByBaseline()
+            )
+            Text(
+                "v${remember { appVersion(context) }}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.alignByBaseline()
+            )
+        }
 
         // Setup goes first until it's done, then moves to the bottom.
         val setupDone = remember(resumeTick) { setupComplete(context) }
@@ -248,6 +261,14 @@ private fun startListening(context: Context) {
     // microphone foreground service from the background.
     context.startForegroundService(Intent(context, ListenerService::class.java))
 }
+
+/** versionName from the installed APK (set in app/build.gradle.kts), e.g. "1.4". */
+private fun appVersion(context: Context): String =
+    try {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?"
+    } catch (_: PackageManager.NameNotFoundException) {
+        "?"
+    }
 
 private fun displayName(context: Context, uri: Uri): String? =
     context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
