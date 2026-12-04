@@ -4,7 +4,7 @@ Find your phone by whistling or clapping. SoundFinder listens in the background 
 
 Built for the Samsung Galaxy S26; runs on any Android 14+ phone.
 
-**Current version:** 1.6.5 — download the APK from [Releases](https://github.com/pmcleod23/SoundFinder/releases).
+**Current version:** 1.6.6 — download the APK from [Releases](https://github.com/pmcleod23/SoundFinder/releases).
 
 ---
 
@@ -23,7 +23,7 @@ Built for the Samsung Galaxy S26; runs on any Android 14+ phone.
 - **Setup checklist** — the app shows which permissions and battery settings still need attention.
 - **Simple main screen** — one big 3D ON/OFF button (green = on, red = off); everything else is under the ☰ menu.
 - **Mic sensitivity slider** — one slider on the main screen tunes both whistle and clap detection, from "fewer false alarms" to "hears quieter sounds". A line on the mic-level bar shows how loud a sound must be.
-- **3D look throughout** — raised cards, 3D toggle switches and knobs on the main and Settings screens.
+- **3D look throughout** — raised cards, 3D toggle switches, radio buttons, push buttons and knobs on the main and Settings screens.
 - **Follows your phone's theme** — light or dark, with your wallpaper colours.
 - **App icon** — white phone with sound waves on orange; supports One UI / Android themed icons.
 - **Version shown on screen** — next to the title, so you can tell at a glance which build is installed.

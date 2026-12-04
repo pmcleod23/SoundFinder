@@ -36,8 +36,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -89,6 +87,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import com.mcleod.soundfinder.ui.theme.SoundFinderTheme
 import java.text.DateFormat
 import java.util.Date
@@ -369,7 +370,7 @@ fun SettingsScreen(resumeTick: Int, onBack: () -> Unit) {
             SettingsCard("Alarm sound") {
                 Text(alarmName, style = MaterialTheme.typography.bodyLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = {
+                    Button3D(onClick = {
                         ringtonePicker.launch(
                             Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
                                 .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALL)
@@ -378,12 +379,12 @@ fun SettingsScreen(resumeTick: Int, onBack: () -> Unit) {
                                 .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
                         )
                     }) { Text("System sound") }
-                    OutlinedButton(onClick = { filePicker.launch(arrayOf("audio/*")) }) {
+                    Button3D(onClick = { filePicker.launch(arrayOf("audio/*")) }) {
                         Text("Audio file")
                     }
                 }
                 if (alarmName != Prefs.BUILT_IN_NAME) {
-                    OutlinedButton(onClick = {
+                    Button3D(onClick = {
                         Prefs.useBuiltIn(context)
                         alarmName = Prefs.BUILT_IN_NAME
                     }) { Text("Use built-in \"I'm over here\"") }
@@ -417,7 +418,7 @@ fun SettingsScreen(resumeTick: Int, onBack: () -> Unit) {
                     else "The alarm stops after 30 seconds.",
                     style = MaterialTheme.typography.bodySmall
                 )
-                OutlinedButton(onClick = {
+                Button3D(onClick = {
                     if (alarmPlaying) Alarm.stop(context) else Alarm.start(context)
                 }) { Text(if (alarmPlaying) "Stop test" else "Test alarm") }
             }
@@ -600,6 +601,90 @@ internal fun Switch3D(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enab
     }
 }
 
+/**
+ * 3D radio button: a raised grey socket (same lighting as [Knob]) that shows a glossy green
+ * dome when selected, which grows in/out when the choice changes. Display only: the whole row
+ * is the touch target (see [ChoiceRow]).
+ */
+@Composable
+internal fun Radio3D(selected: Boolean, size: Dp = 26.dp) {
+    val px = with(LocalDensity.current) { size.toPx() }
+    val dot by animateFloatAsState(if (selected) 1f else 0f, label = "dot")
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(size)
+            .shadow(size / 6, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(CircleShape)
+            .background(
+                Brush.radialGradient(
+                    0.0f to Color(0xFFF2F2F2),
+                    0.6f to Color(0xFFBDBDBD),
+                    1.0f to Color(0xFF6E6E6E),
+                    center = Offset(px * 0.38f, px * 0.30f),
+                    radius = px * 0.9f
+                )
+            )
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.6f), Color(0xFF424242))), CircleShape)
+    ) {
+        if (dot > 0f) {
+            val innerPx = px * 0.55f
+            Box(
+                Modifier
+                    .size(size * 0.55f)
+                    .graphicsLayer { scaleX = dot; scaleY = dot }
+                    .shadow(2.dp, CircleShape, ambientColor = OnGreenDark, spotColor = OnGreenDark)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            0.0f to OnGreenLight,
+                            0.55f to OnGreen,
+                            1.0f to OnGreenDark,
+                            center = Offset(innerPx * 0.38f, innerPx * 0.30f),
+                            radius = innerPx * 0.9f
+                        )
+                    )
+            )
+        }
+    }
+}
+
+/**
+ * Raised 3D push button: a grey pill lit from the top (same palette as [Knob]) with a drop
+ * shadow and a light top edge. Pressing sinks it (slightly smaller, shadow tightens).
+ */
+@Composable
+internal fun Button3D(onClick: () -> Unit, content: @Composable () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, label = "press")
+    val elevation by animateDpAsState(if (pressed) 1.dp else 5.dp, label = "shadow")
+    val pill = RoundedCornerShape(50)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .heightIn(min = 44.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .shadow(elevation, pill, ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(pill)
+            .background(Brush.verticalGradient(listOf(Color(0xFFF4F4F4), Color(0xFFB8B8B8))))
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.8f), Color(0xFF7A7A7A))), pill)
+            .clickable(
+                interactionSource = interaction,
+                indication = ripple(color = Color.Black),
+                role = Role.Button,
+                onClick = onClick
+            )
+            .padding(horizontal = 20.dp, vertical = 10.dp)
+    ) {
+        // Dark text on the light grey pill in both light and dark themes.
+        CompositionLocalProvider(
+            LocalContentColor provides Color(0xFF212121),
+            LocalTextStyle provides MaterialTheme.typography.labelLarge
+        ) { content() }
+    }
+}
+
 /** A short white tick with a dark outline at [fraction] across its parent, centred vertically. */
 @Composable
 private fun ThresholdMarker(fraction: Float) {
@@ -673,7 +758,7 @@ private fun ChoiceRow(title: String, detail: String, selected: Boolean, onSelect
             .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        RadioButton(selected = selected, onClick = null)
+        Radio3D(selected = selected)
         Column(modifier = Modifier.padding(start = 12.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(detail, style = MaterialTheme.typography.bodySmall)
