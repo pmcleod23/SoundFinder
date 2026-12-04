@@ -56,6 +56,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.animation.animateColorAsState
@@ -85,6 +87,8 @@ import androidx.compose.runtime.mutableFloatStateOf
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.offset
 import com.mcleod.soundfinder.ui.theme.SoundFinderTheme
 import java.text.DateFormat
 import java.util.Date
@@ -343,8 +347,9 @@ fun SettingsScreen(resumeTick: Int, onBack: () -> Unit) {
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                // Room around the lifted cards so their shadows aren't clipped.
+                .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             SettingsCard("Listen for") {
                 ChoiceRow("Whistle", "One steady note for about half a second",
@@ -453,9 +458,9 @@ fun SettingsScreen(resumeTick: Int, onBack: () -> Unit) {
 // Main-screen graphics with depth.
 // ---------------------------------------------------------------------------------------------
 
-private val OnGreen = Color(0xFF2E9E44)
-private val OnGreenLight = Color(0xFF7BE08E)
-private val OnGreenDark = Color(0xFF145A24)
+internal val OnGreen = Color(0xFF2E9E44)
+internal val OnGreenLight = Color(0xFF7BE08E)
+internal val OnGreenDark = Color(0xFF145A24)
 private val OffRed = Color(0xFFD32F2F)
 private val OffRedLight = Color(0xFFFF8A80)
 private val OffRedDark = Color(0xFF7F1414)
@@ -533,19 +538,20 @@ private fun PowerButton(on: Boolean, onClick: () -> Unit) {
  * gradient lit from the top-left, darker rim, and a small gloss highlight.
  */
 @Composable
-private fun Knob() {
+internal fun Knob(size: Dp = 30.dp) {
+    val px = with(LocalDensity.current) { size.toPx() }
     Box(
         modifier = Modifier
-            .size(30.dp)
-            .shadow(6.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
+            .size(size)
+            .shadow(size / 5, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(CircleShape)
             .background(
                 Brush.radialGradient(
                     0.0f to Color(0xFFF5F5F5),
                     0.55f to Color(0xFFB0B0B0),
                     1.0f to Color(0xFF5E5E5E),
-                    center = Offset(30f * 0.38f * LocalDensity.current.density, 30f * 0.30f * LocalDensity.current.density),
-                    radius = 30f * 0.9f * LocalDensity.current.density
+                    center = Offset(px * 0.38f, px * 0.30f),
+                    radius = px * 0.9f
                 )
             )
             .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.6f), Color(0xFF424242))), CircleShape)
@@ -553,13 +559,44 @@ private fun Knob() {
         Box(
             Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 3.dp)
-                .size(width = 18.dp, height = 9.dp)
+                .padding(top = size / 10)
+                .size(width = size * 0.6f, height = size * 0.3f)
                 .clip(RoundedCornerShape(50))
                 .background(
                     Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.7f), Color.White.copy(alpha = 0f)))
                 )
         )
+    }
+}
+
+/**
+ * A raised 3D toggle to match the cards and knob: a pill-shaped track with a drop shadow and a
+ * top-lit gradient (green when on, grey when off), and the grey 3D [Knob] sliding across it.
+ */
+@Composable
+internal fun Switch3D(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true) {
+    val trackW = 56.dp
+    val trackH = 32.dp
+    val knob = 26.dp
+    val inset = (trackH - knob) / 2
+    val knobX by animateDpAsState(if (checked) trackW - knob - inset else inset, label = "knob")
+    val top by animateColorAsState(if (checked) OnGreenLight else Color(0xFFD6D6D6), label = "top")
+    val bottom by animateColorAsState(if (checked) OnGreenDark else Color(0xFF8A8A8A), label = "bottom")
+    val pill = RoundedCornerShape(50)
+
+    Box(
+        modifier = Modifier
+            .size(trackW, trackH)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
+            .shadow(4.dp, pill)
+            .clip(pill)
+            .background(Brush.verticalGradient(listOf(top, bottom)))
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.5f), Color.Black.copy(alpha = 0.25f))), pill)
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        // Lambda offset: the knob moves each frame without recomposing the whole switch.
+        Box(Modifier.offset { IntOffset(knobX.roundToPx(), 0) }) { Knob(knob) }
     }
 }
 
@@ -575,7 +612,7 @@ private fun ThresholdMarker(fraction: Float) {
 
 /** A card that sits up off the page: soft shadow, rounded corners, a subtle top-lit gradient. */
 @Composable
-private fun DepthCard(content: @Composable ColumnScope.() -> Unit) {
+internal fun DepthCard(content: @Composable ColumnScope.() -> Unit) {
     val top = MaterialTheme.colorScheme.surfaceContainerHighest
     val bottom = MaterialTheme.colorScheme.surfaceContainerLow
     Column(
@@ -622,14 +659,9 @@ private fun TitleWithVersion() {
 
 @Composable
 private fun SettingsCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            content()
-        }
+    DepthCard {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        content()
     }
 }
 
@@ -662,7 +694,7 @@ private fun SettingSwitch(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+        Switch3D(checked = checked, onCheckedChange = onChange, enabled = enabled)
     }
 }
 

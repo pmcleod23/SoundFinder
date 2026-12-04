@@ -13,8 +13,8 @@ android {
         applicationId = "com.mcleod.soundfinder"
         minSdk = 34
         targetSdk = 37
-        versionCode = 12
-        versionName = "1.6.4"
+        versionCode = 13
+        versionName = "1.6.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
