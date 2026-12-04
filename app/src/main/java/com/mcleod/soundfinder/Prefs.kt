@@ -71,7 +71,7 @@ object Prefs {
         sp(ctx).edit().putBoolean(KEY_PAUSE_IN_USE, on).apply()
     }
 
-    enum class Trigger { WHISTLE, CLAP }
+    enum class Trigger { WHISTLE, CLAP, RECORDING }
 
     private const val KEY_TRIGGER = "trigger"
     private const val KEY_CLAP_SENS = "clap_sensitivity"

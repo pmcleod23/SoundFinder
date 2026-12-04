@@ -22,10 +22,18 @@ object SensitivityMap {
     /** Clap peak must be at least this loud: -25 (0.0) .. -35 (0.5) .. -45 dBFS (1.0). */
     fun clapMinLevelDb(s: Double) = -25.0 - 20.0 * s.coerceIn(0.0, 1.0)
 
+    /**
+     * "My Recording": a sound must reach -45 (0.0) .. -55 (0.5) .. -65 dBFS (1.0) to be compared
+     * (and also stand 10 dB above the background). Speech through the voice-recognition input
+     * is quieter than whistles or claps, hence lower than the other modes.
+     */
+    fun recordingMinLevelDb(s: Double) = -45.0 - 20.0 * s.coerceIn(0.0, 1.0)
+
     /** The loudness line a sound must cross in the current mode, for the on-screen marker. */
     fun minLevelDb(trigger: Prefs.Trigger, s: Double) = when (trigger) {
         Prefs.Trigger.WHISTLE -> whistleMinLevelDb(s)
         Prefs.Trigger.CLAP -> clapMinLevelDb(s)
+        Prefs.Trigger.RECORDING -> recordingMinLevelDb(s)
     }
 
     fun whistleDetector(s: Double, sampleRate: Int, frameSize: Int) = WhistleDetector(

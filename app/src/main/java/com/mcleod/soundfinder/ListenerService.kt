@@ -61,6 +61,17 @@ class ListenerService : Service() {
         private val _lastDetection = MutableStateFlow<Long?>(null)
         val lastDetection: StateFlow<Long?> = _lastDetection.asStateFlow()
 
+        /**
+         * "My Recording": how close the last sound was, as distance / threshold (1.0 or less
+         * sets off the alarm; Infinity = wrong length). Null until a sound is heard.
+         */
+        private val _lastMatch = MutableStateFlow<Double?>(null)
+        val lastMatch: StateFlow<Double?> = _lastMatch.asStateFlow()
+
+        /** "My Recording": the last 8 sounds' distances in spreads, newest first (for tuning). */
+        private val _recentSpreads = MutableStateFlow<List<Double>>(emptyList())
+        val recentSpreads: StateFlow<List<Double>> = _recentSpreads.asStateFlow()
+
         /** True while detection is paused because the phone is being used. */
         private val _paused = MutableStateFlow(false)
         val paused: StateFlow<Boolean> = _paused.asStateFlow()
@@ -77,6 +88,8 @@ class ListenerService : Service() {
     private var sensitivity = SensitivityMap.DEFAULT
     private var detector = SensitivityMap.whistleDetector(sensitivity, SAMPLE_RATE, FRAME_SIZE)
     private var clapDetector = ClapDetector(SAMPLE_RATE, sensitivity)
+    private var recordingDetector: RecordingDetector? = null
+    private var recordingGeneration = -1
     /** Trigger in use; read from settings each frame so a change applies without restarting. */
     private var trigger = Prefs.Trigger.WHISTLE
 
@@ -221,6 +234,21 @@ class ListenerService : Service() {
                 if (hit) Log.i(TAG, "Three claps detected")
                 hit
             }
+            Prefs.Trigger.RECORDING -> {
+                _pitchHz.value = null
+                if (RecordingStore.generation.value != recordingGeneration) resetDetectors()
+                val d = recordingDetector
+                if (d == null) false else {
+                    val before = d.soundsHeard
+                    val hit = d.process(frame, n)
+                    if (d.soundsHeard != before) {
+                        _lastMatch.value = d.lastRatio
+                        d.lastSpreads?.let { s -> _recentSpreads.value = (listOf(s) + _recentSpreads.value).take(8) }
+                    }
+                    if (hit) Log.i(TAG, "Recording heard (ratio ${d.lastRatio})")
+                    hit
+                }
+            }
         }
         if (detected) {
             _detections.value += 1
@@ -233,6 +261,11 @@ class ListenerService : Service() {
     private fun resetDetectors() {
         detector = SensitivityMap.whistleDetector(sensitivity, SAMPLE_RATE, FRAME_SIZE)
         clapDetector = ClapDetector(SAMPLE_RATE, sensitivity)
+        // Reload the saved recording (cheap: a few KB) so a re-record applies straight away.
+        recordingGeneration = RecordingStore.generation.value
+        recordingDetector = if (trigger == Prefs.Trigger.RECORDING) {
+            RecordingStore.load(this)?.let { RecordingDetector(it, sensitivity, SAMPLE_RATE) }
+        } else null
     }
 
     /** Screen on and past the lock screen. */
@@ -276,6 +309,9 @@ class ListenerService : Service() {
                 when {
                     _paused.value -> "Paused while you're using the phone"
                     trigger == Prefs.Trigger.CLAP -> "Clap 3 times to find your phone"
+                    trigger == Prefs.Trigger.RECORDING && recordingDetector == null ->
+                        "Record your sound in Settings to use My Recording"
+                    trigger == Prefs.Trigger.RECORDING -> "Make your recorded sound to find your phone"
                     else -> "Whistle to find your phone"
                 }
             )

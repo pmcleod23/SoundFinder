@@ -90,6 +90,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.toggleable
@@ -211,9 +216,18 @@ fun MainScreen(resumeTick: Int, onMenu: () -> Unit) {
             }
 
             Text(
-                if (!running) "Tap to start listening" else if (trigger == Prefs.Trigger.CLAP) "Listening for 3 claps" else "Listening for whistles",
+                when {
+                    !running -> "Tap to start listening"
+                    trigger == Prefs.Trigger.CLAP -> "Listening for 3 claps"
+                    trigger == Prefs.Trigger.RECORDING -> "Listening for your recording (beta)"
+                    else -> "Listening for whistles"
+                },
                 style = MaterialTheme.typography.titleMedium
             )
+            if (trigger == Prefs.Trigger.RECORDING && !remember(resumeTick) { RecordingStore.exists(context) }) {
+                Text("Record your sound first: ☰ → Listen for → My Recording.",
+                    color = MaterialTheme.colorScheme.error)
+            }
             if (status.isNotEmpty()) Text(status, color = MaterialTheme.colorScheme.error)
 
             // Where a sound has to reach on the mic bar (same -60..0 dBFS scale as the bar).
@@ -237,6 +251,10 @@ fun MainScreen(resumeTick: Int, onMenu: () -> Unit) {
                         ThresholdMarker(thresholdFraction)
                     }
                     Text("Times heard: $detections")
+                    if (trigger == Prefs.Trigger.RECORDING) {
+                        val recent by ListenerService.recentSpreads.collectAsState()
+                        MatchReadout(recent, RecordingMatcher.limitSpreads(sensitivity.toDouble()))
+                    }
                     lastDetection?.let {
                         Text("Last: " + DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(it)))
                     }
@@ -365,6 +383,11 @@ fun SettingsScreen(resumeTick: Int, onBack: () -> Unit) {
                     selected = trigger == Prefs.Trigger.CLAP) {
                     trigger = Prefs.Trigger.CLAP; Prefs.setTrigger(context, trigger)
                 }
+                ChoiceRow("My Recording (beta)", "A word or whistled tune you record yourself",
+                    selected = trigger == Prefs.Trigger.RECORDING) {
+                    trigger = Prefs.Trigger.RECORDING; Prefs.setTrigger(context, trigger)
+                }
+                if (trigger == Prefs.Trigger.RECORDING) RecordingSetup()
                 Text("Sensitivity is set with the slider on the main screen. " +
                         "Changes apply straight away, even while listening.",
                     style = MaterialTheme.typography.bodySmall,
@@ -463,6 +486,8 @@ fun SettingsScreen(resumeTick: Int, onBack: () -> Unit) {
 internal val OnGreen = Color(0xFF2E9E44)
 internal val OnGreenLight = Color(0xFF7BE08E)
 internal val OnGreenDark = Color(0xFF145A24)
+/** The app icon's orange (ic_launcher_background.xml #F57C00). */
+internal val IconOrange = Color(0xFFF57C00)
 internal val OffRed = Color(0xFFD32F2F)
 internal val OffRedLight = Color(0xFFFF8A80)
 internal val OffRedDark = Color(0xFF7F1414)
@@ -807,7 +832,14 @@ internal fun DepthCard(content: @Composable ColumnScope.() -> Unit) {
 private fun TitleWithVersion() {
     val context = LocalContext.current
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("SoundFinder", modifier = Modifier.alignByBaseline())
+        Text(
+            buildAnnotatedString {
+                append("Sound")
+                // Same orange as the app icon's background (ic_launcher_background.xml).
+                withStyle(SpanStyle(color = IconOrange)) { append("Finder") }
+            },
+            modifier = Modifier.alignByBaseline()
+        )
         Text(
             "by DeadCritter",
             style = MaterialTheme.typography.bodyMedium,
@@ -844,11 +876,17 @@ private fun ChoiceRow(title: String, detail: String, selected: Boolean, onSelect
     ) {
         Radio3D(selected = selected)
         Column(modifier = Modifier.padding(start = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(detail, style = MaterialTheme.typography.bodySmall)
+            // Font padding on + no clipping: the phone's font draws descenders (the tail of a
+            // "y") below the line box Compose reserves, and the last line was being cut off.
+            Text(title, style = MaterialTheme.typography.bodyLarge.withFullDescenders(), overflow = TextOverflow.Visible)
+            Text(detail, style = MaterialTheme.typography.bodySmall.withFullDescenders(), overflow = TextOverflow.Visible)
         }
     }
 }
+
+/** Reserves the font's full height (including descenders) instead of the trimmed line box. */
+private fun TextStyle.withFullDescenders() =
+    copy(platformStyle = PlatformTextStyle(includeFontPadding = true))
 
 @Composable
 private fun SettingSwitch(
