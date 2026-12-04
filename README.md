@@ -4,7 +4,7 @@ Find your phone by whistling or clapping. SoundFinder listens in the background 
 
 Built for the Samsung Galaxy S26; runs on any Android 14+ phone.
 
-**Current version:** 1.6.3 — download the APK from [Releases](https://github.com/pmcleod23/SoundFinder/releases).
+**Current version:** 1.6.4 — download the APK from [Releases](https://github.com/pmcleod23/SoundFinder/releases).
 
 ---
 

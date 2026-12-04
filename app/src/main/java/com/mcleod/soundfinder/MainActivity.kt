@@ -54,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -602,9 +603,18 @@ private fun TitleWithVersion() {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("SoundFinder", modifier = Modifier.alignByBaseline())
         Text(
+            "by DeadCritter",
+            style = MaterialTheme.typography.bodyMedium,
+            fontStyle = FontStyle.Italic,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            modifier = Modifier.alignByBaseline()
+        )
+        Text(
             "v${remember { appVersion(context) }}",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
             modifier = Modifier.alignByBaseline()
         )
     }
