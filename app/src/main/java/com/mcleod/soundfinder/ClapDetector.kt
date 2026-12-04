@@ -24,19 +24,9 @@ import kotlin.math.min
  */
 class ClapDetector(
     private val sampleRate: Int = 16_000,
-    sensitivity: Sensitivity = Sensitivity.NORMAL,
+    /** 0.0 = least sensitive .. 1.0 = most; see [SensitivityMap]. */
+    sensitivity: Double = SensitivityMap.DEFAULT,
 ) {
-    enum class Sensitivity(
-        /** How far above the background noise a clap must rise. */
-        val riseDb: Double,
-        /** Absolute loudness a clap must reach (dBFS, 0 = full scale). */
-        val minLevelDb: Double,
-    ) {
-        LOW(riseDb = 20.0, minLevelDb = -25.0),
-        NORMAL(riseDb = 15.0, minLevelDb = -35.0),
-        HIGH(riseDb = 10.0, minLevelDb = -45.0),
-    }
-
     companion object {
         const val BLOCK = 128
         const val CLAPS_NEEDED = 3
@@ -51,8 +41,10 @@ class ClapDetector(
         private const val QUIET_MARGIN_DB = 6.0
     }
 
-    private val riseDb = sensitivity.riseDb
-    private val minLevelDb = sensitivity.minLevelDb
+    /** How far above the background noise a clap must rise. */
+    private val riseDb = SensitivityMap.clapRiseDb(sensitivity)
+    /** Absolute loudness a clap must reach (dBFS, 0 = full scale). */
+    private val minLevelDb = SensitivityMap.clapMinLevelDb(sensitivity)
     private val blockMs = BLOCK * 1000.0 / sampleRate
 
     private enum class State { IDLE, IN_BURST, WAIT_QUIET }

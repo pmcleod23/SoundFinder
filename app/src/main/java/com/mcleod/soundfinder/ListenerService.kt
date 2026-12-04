@@ -74,9 +74,9 @@ class ListenerService : Service() {
 
     private var framesSinceCheck = IN_USE_CHECK_FRAMES
 
-    private var detector = WhistleDetector(sampleRate = SAMPLE_RATE, frameSize = FRAME_SIZE)
-    private var clapDetector = ClapDetector(SAMPLE_RATE)
-    private var clapSensitivity = ClapDetector.Sensitivity.NORMAL
+    private var sensitivity = SensitivityMap.DEFAULT
+    private var detector = SensitivityMap.whistleDetector(sensitivity, SAMPLE_RATE, FRAME_SIZE)
+    private var clapDetector = ClapDetector(SAMPLE_RATE, sensitivity)
     /** Trigger in use; read from settings each frame so a change applies without restarting. */
     private var trigger = Prefs.Trigger.WHISTLE
 
@@ -94,6 +94,8 @@ class ListenerService : Service() {
         // Must call startForeground() promptly after startForegroundService(), with the
         // microphone type declared in the manifest, or Android stops the app.
         trigger = Prefs.trigger(this)
+        sensitivity = Prefs.sensitivity(this)
+        resetDetectors()
         createNotificationChannel()
         startForeground(
             NOTIFICATION_ID,
@@ -182,8 +184,7 @@ class ListenerService : Service() {
             if (nowPaused != _paused.value) {
                 _paused.value = nowPaused
                 // Start fresh either way, so half a pattern heard before can't complete after.
-                detector = WhistleDetector(sampleRate = SAMPLE_RATE, frameSize = FRAME_SIZE)
-                clapDetector = ClapDetector(SAMPLE_RATE, clapSensitivity)
+                resetDetectors()
                 Log.i(TAG, if (nowPaused) "Paused: phone in use" else "Resumed listening")
                 getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
             }
@@ -197,15 +198,14 @@ class ListenerService : Service() {
         val wanted = Prefs.trigger(this)
         if (wanted != trigger) {
             trigger = wanted
-            detector = WhistleDetector(sampleRate = SAMPLE_RATE, frameSize = FRAME_SIZE)
-            clapDetector = ClapDetector(SAMPLE_RATE, clapSensitivity)
+            resetDetectors()
             _pitchHz.value = null
             getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
         }
-        val sens = Prefs.clapSensitivity(this)
-        if (sens != clapSensitivity) {
-            clapSensitivity = sens
-            clapDetector = ClapDetector(SAMPLE_RATE, sens)
+        val sens = Prefs.sensitivity(this)
+        if (sens != sensitivity) {
+            sensitivity = sens
+            resetDetectors()
         }
 
         val detected = when (trigger) {
@@ -227,6 +227,12 @@ class ListenerService : Service() {
             _lastDetection.value = System.currentTimeMillis()
             Alarm.start(this)
         }
+    }
+
+    /** Fresh detectors with the current sensitivity (also clears any half-heard pattern). */
+    private fun resetDetectors() {
+        detector = SensitivityMap.whistleDetector(sensitivity, SAMPLE_RATE, FRAME_SIZE)
+        clapDetector = ClapDetector(SAMPLE_RATE, sensitivity)
     }
 
     /** Screen on and past the lock screen. */

@@ -33,7 +33,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +57,33 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ripple
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.runtime.mutableFloatStateOf
+import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
 import com.mcleod.soundfinder.ui.theme.SoundFinderTheme
 import java.text.DateFormat
 import java.util.Date
@@ -131,18 +157,25 @@ fun MainScreen(resumeTick: Int, onMenu: () -> Unit) {
             )
         }
     ) { padding ->
+      // Centre the content in the space below the title bar when it fits; scroll when it doesn't
+      // (e.g. while the Setup card is showing). The min height makes vertical centring work
+      // inside a scrolling column, whose height would otherwise be unbounded.
+      BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(padding)) {
+        val viewport = maxHeight
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 16.dp),
+                .heightIn(min = viewport)
+                // Extra bottom room so the cards' shadows aren't clipped at the screen edge.
+                .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)
         ) {
             // Setup stays on the main screen until it's done: listening won't work without it.
             val flashScreen = remember(resumeTick) { Prefs.flashScreen(context) }
             val trigger = remember(resumeTick) { Prefs.trigger(context) }
+            var sensitivity by remember { mutableFloatStateOf(Prefs.sensitivity(context).toFloat()) }
             val setupDone = remember(resumeTick) { setupComplete(context) }
             if (!setupDone) SetupSection(resumeTick, flashScreen)
 
@@ -154,30 +187,17 @@ fun MainScreen(resumeTick: Int, onMenu: () -> Unit) {
                 ) { Text("I found it - stop alarm", fontSize = 18.sp) }
             }
 
-            Spacer(Modifier.height(8.dp))
-
             // The big on/off button.
-            Button(
-                onClick = {
-                    if (running) {
-                        context.stopService(Intent(context, ListenerService::class.java))
-                    } else {
-                        Prefs.markAsked(context, Manifest.permission.RECORD_AUDIO)
-                        Prefs.markAsked(context, Manifest.permission.POST_NOTIFICATIONS)
-                        permissionLauncher.launch(
-                            arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
-                        )
-                    }
-                },
-                shape = CircleShape,
-                modifier = Modifier.size(200.dp),
-                colors = if (running) ButtonDefaults.buttonColors()
-                else ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            ) {
-                Text(if (running) "ON" else "OFF", fontSize = 48.sp, fontWeight = FontWeight.Bold)
+            PowerButton(on = running) {
+                if (running) {
+                    context.stopService(Intent(context, ListenerService::class.java))
+                } else {
+                    Prefs.markAsked(context, Manifest.permission.RECORD_AUDIO)
+                    Prefs.markAsked(context, Manifest.permission.POST_NOTIFICATIONS)
+                    permissionLauncher.launch(
+                        arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
+                    )
+                }
             }
 
             Text(
@@ -186,22 +206,74 @@ fun MainScreen(resumeTick: Int, onMenu: () -> Unit) {
             )
             if (status.isNotEmpty()) Text(status, color = MaterialTheme.colorScheme.error)
 
+            // Where a sound has to reach on the mic bar (same -60..0 dBFS scale as the bar).
+            val thresholdFraction =
+                ((SensitivityMap.minLevelDb(trigger, sensitivity.toDouble()) + 60.0) / 60.0).toFloat().coerceIn(0f, 1f)
+
             if (running) {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text("Mic level", style = MaterialTheme.typography.labelMedium)
-                        LinearProgressIndicator(progress = { level }, modifier = Modifier.fillMaxWidth())
-                        Text("Times heard: $detections")
-                        lastDetection?.let {
-                            Text("Last: " + DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(it)))
-                        }
+                DepthCard {
+                    Text("Mic level", style = MaterialTheme.typography.labelLarge)
+                    Box(modifier = Modifier.fillMaxWidth().height(18.dp), contentAlignment = Alignment.CenterStart) {
+                        LinearProgressIndicator(
+                            progress = { level },
+                            modifier = Modifier.fillMaxWidth().height(10.dp),
+                            color = if (level >= thresholdFraction) OnGreen else OnGreen.copy(alpha = 0.55f),
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                            strokeCap = StrokeCap.Round,
+                            gapSize = 0.dp,
+                            drawStopIndicator = {}
+                        )
+                        // Threshold marker: sounds must pass this line to count.
+                        ThresholdMarker(thresholdFraction)
+                    }
+                    Text("Times heard: $detections")
+                    lastDetection?.let {
+                        Text("Last: " + DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(it)))
                     }
                 }
             }
+
+            DepthCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Mic sensitivity", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                    Text(
+                        "${(sensitivity * 100).roundToInt()}%",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Slider(
+                    value = sensitivity,
+                    onValueChange = { sensitivity = it },
+                    // Save once the finger lifts, so the listener rebuilds its detectors once.
+                    onValueChangeFinished = { Prefs.setSensitivity(context, sensitivity.toDouble()) },
+                    thumb = { Knob() },
+                    track = { state ->
+                        SliderDefaults.Track(
+                            sliderState = state,
+                            colors = SliderDefaults.colors(
+                                activeTrackColor = OnGreen,
+                                inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                            ),
+                            thumbTrackGapSize = 0.dp, // knob sits on a continuous track
+                            drawStopIndicator = null
+                        )
+                    }
+                )
+                Row {
+                    Text("Fewer false alarms", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    Text("Hears quieter sounds", style = MaterialTheme.typography.bodySmall)
+                }
+                if (running) {
+                    Text(
+                        "The white line on the mic bar shows how loud a sound must be.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
+      }
     }
 }
 
@@ -223,7 +295,6 @@ fun SettingsScreen(resumeTick: Int, onBack: () -> Unit) {
     var flashScreen by remember { mutableStateOf(Prefs.flashScreen(context)) }
     var trigger by remember { mutableStateOf(Prefs.trigger(context)) }
     var pauseInUse by remember { mutableStateOf(Prefs.pauseWhenInUse(context)) }
-    var clapSensitivity by remember { mutableStateOf(Prefs.clapSensitivity(context)) }
 
     // System sound picker (alarms, ringtones, notifications already on the phone).
     val ringtonePicker = rememberLauncherForActivityResult(
@@ -283,31 +354,8 @@ fun SettingsScreen(resumeTick: Int, onBack: () -> Unit) {
                     selected = trigger == Prefs.Trigger.CLAP) {
                     trigger = Prefs.Trigger.CLAP; Prefs.setTrigger(context, trigger)
                 }
-                if (trigger == Prefs.Trigger.CLAP) {
-                    Text("Clap sensitivity", style = MaterialTheme.typography.labelLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(
-                            ClapDetector.Sensitivity.LOW to "Low",
-                            ClapDetector.Sensitivity.NORMAL to "Normal",
-                            ClapDetector.Sensitivity.HIGH to "High",
-                        ).forEach { (s, label) ->
-                            FilterChip(
-                                selected = clapSensitivity == s,
-                                onClick = { clapSensitivity = s; Prefs.setClapSensitivity(context, s) },
-                                label = { Text(label) }
-                            )
-                        }
-                    }
-                    Text(
-                        when (clapSensitivity) {
-                            ClapDetector.Sensitivity.LOW -> "Only loud claps close by. Fewest false alarms."
-                            ClapDetector.Sensitivity.NORMAL -> "Normal claps across a room."
-                            ClapDetector.Sensitivity.HIGH -> "Softer or farther claps. More false alarms."
-                        },
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                Text("Changes apply straight away, even while listening.",
+                Text("Sensitivity is set with the slider on the main screen. " +
+                        "Changes apply straight away, even while listening.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -398,6 +446,152 @@ fun SettingsScreen(resumeTick: Int, onBack: () -> Unit) {
             }
         }
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Main-screen graphics with depth.
+// ---------------------------------------------------------------------------------------------
+
+private val OnGreen = Color(0xFF2E9E44)
+private val OnGreenLight = Color(0xFF7BE08E)
+private val OnGreenDark = Color(0xFF145A24)
+private val OffRed = Color(0xFFD32F2F)
+private val OffRedLight = Color(0xFFFF8A80)
+private val OffRedDark = Color(0xFF7F1414)
+
+/**
+ * A domed, 3D-looking round button: drop shadow underneath, a radial gradient lit from the
+ * top-left, a darker rim, and a soft gloss highlight. Pressing it sinks it slightly (smaller,
+ * less shadow) like a physical button.
+ */
+@Composable
+private fun PowerButton(on: Boolean, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, label = "press")
+    val elevation by animateDpAsState(if (pressed) 6.dp else 18.dp, label = "shadow")
+    val base by animateColorAsState(if (on) OnGreen else OffRed, label = "base")
+    val light by animateColorAsState(if (on) OnGreenLight else OffRedLight, label = "light")
+    val dark by animateColorAsState(if (on) OnGreenDark else OffRedDark, label = "dark")
+    val sizePx = with(LocalDensity.current) { 200.dp.toPx() }
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(200.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .shadow(elevation, CircleShape, ambientColor = dark, spotColor = dark)
+            .clip(CircleShape)
+            // Body: lit from the top-left, falling off to a dark rim.
+            .background(
+                Brush.radialGradient(
+                    0.0f to light,
+                    0.55f to base,
+                    1.0f to dark,
+                    center = Offset(sizePx * 0.38f, sizePx * 0.32f),
+                    radius = sizePx * 0.85f
+                )
+            )
+            // Thin bright edge so the dome reads as raised against dark backgrounds too.
+            .border(2.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.45f), dark)), CircleShape)
+            .clickable(
+                interactionSource = interaction,
+                indication = ripple(color = Color.White),
+                role = Role.Button,
+                onClickLabel = if (on) "Stop listening" else "Start listening",
+                onClick = onClick
+            )
+    ) {
+        // Gloss highlight across the upper part of the dome.
+        Box(
+            Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 14.dp)
+                .size(width = 130.dp, height = 70.dp)
+                .clip(RoundedCornerShape(50))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.40f), Color.White.copy(alpha = 0f))
+                    )
+                )
+        )
+        Text(
+            if (on) "ON" else "OFF",
+            fontSize = 52.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = Color.White,
+            style = TextStyle(
+                shadow = Shadow(color = Color.Black.copy(alpha = 0.45f), offset = Offset(0f, 4f), blurRadius = 8f)
+            )
+        )
+    }
+}
+
+/**
+ * Round grey slider knob with the same lighting as the ON/OFF dome: drop shadow, radial
+ * gradient lit from the top-left, darker rim, and a small gloss highlight.
+ */
+@Composable
+private fun Knob() {
+    Box(
+        modifier = Modifier
+            .size(30.dp)
+            .shadow(6.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(CircleShape)
+            .background(
+                Brush.radialGradient(
+                    0.0f to Color(0xFFF5F5F5),
+                    0.55f to Color(0xFFB0B0B0),
+                    1.0f to Color(0xFF5E5E5E),
+                    center = Offset(30f * 0.38f * LocalDensity.current.density, 30f * 0.30f * LocalDensity.current.density),
+                    radius = 30f * 0.9f * LocalDensity.current.density
+                )
+            )
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.6f), Color(0xFF424242))), CircleShape)
+    ) {
+        Box(
+            Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 3.dp)
+                .size(width = 18.dp, height = 9.dp)
+                .clip(RoundedCornerShape(50))
+                .background(
+                    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.7f), Color.White.copy(alpha = 0f)))
+                )
+        )
+    }
+}
+
+/** A short white tick with a dark outline at [fraction] across its parent, centred vertically. */
+@Composable
+private fun ThresholdMarker(fraction: Float) {
+    androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxWidth().height(18.dp)) {
+        val x = size.width * fraction
+        drawLine(Color.Black.copy(alpha = 0.5f), Offset(x, 0f), Offset(x, size.height), strokeWidth = 5.dp.toPx(), cap = StrokeCap.Round)
+        drawLine(Color.White, Offset(x, 0f), Offset(x, size.height), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
+    }
+}
+
+/** A card that sits up off the page: soft shadow, rounded corners, a subtle top-lit gradient. */
+@Composable
+private fun DepthCard(content: @Composable ColumnScope.() -> Unit) {
+    val top = MaterialTheme.colorScheme.surfaceContainerHighest
+    val bottom = MaterialTheme.colorScheme.surfaceContainerLow
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(10.dp, RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(24.dp))
+            .background(Brush.verticalGradient(listOf(top, bottom)))
+            .border(
+                1.dp,
+                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.25f), Color.Transparent)),
+                RoundedCornerShape(24.dp)
+            )
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        content = content
+    )
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -1,6 +1,5 @@
 package com.mcleod.soundfinder
 
-import com.mcleod.soundfinder.ClapDetector.Sensitivity
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import kotlin.math.PI
@@ -15,7 +14,7 @@ class ClapDetectorTest {
 
     private fun detections(
         seconds: Double,
-        sensitivity: Sensitivity = Sensitivity.NORMAL,
+        sensitivity: Double = SensitivityMap.DEFAULT,
         signal: (Int) -> Double,
     ): Int {
         val d = ClapDetector(rate, sensitivity)
@@ -98,9 +97,9 @@ class ClapDetectorTest {
     @Test fun quietClaps_dependOnSensitivity() {
         // peak around -40 dBFS: a soft clap across a room
         val quiet = claps(evenClaps(3, 350), amp = 0.02)
-        assertEquals(0, detections(2.0, Sensitivity.LOW, quiet))
-        assertEquals(0, detections(2.0, Sensitivity.NORMAL, quiet))
-        assertEquals(1, detections(2.0, Sensitivity.HIGH, quiet))
+        assertEquals(0, detections(2.0, 0.0, quiet))
+        assertEquals(0, detections(2.0, 0.5, quiet))
+        assertEquals(1, detections(2.0, 1.0, quiet))
     }
 
     @Test fun silence_isIgnored() {

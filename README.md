@@ -4,14 +4,14 @@ Find your phone by whistling or clapping. SoundFinder listens in the background 
 
 Built for the Samsung Galaxy S26; runs on any Android 14+ phone.
 
-**Current version:** 1.6.1 — download the APK from [Releases](https://github.com/pmcleod23/SoundFinder/releases).
+**Current version:** 1.6.3 — download the APK from [Releases](https://github.com/pmcleod23/SoundFinder/releases).
 
 ---
 
 ## Features
 
 - **Whistle detection** — listens for a sustained, steady whistle (~½ second) and ignores speech, music and most household noise.
-- **Clap detection** — or choose three even claps within about 2 seconds, with Low / Normal / High sensitivity. Knocks, thuds, speech and running water are ignored.
+- **Clap detection** — or choose three even claps within about 2 seconds. Knocks, thuds, speech and running water are ignored.
 - **Loud alarm** — plays on the alarm channel at full volume, so it sounds through silent mode and Do Not Disturb. Your original alarm volume is restored afterwards.
 - **Built-in voice alert** — "I'm over here" by default, or pick any phone sound or audio file.
 - **Stops when picked up** — the alarm ends as soon as you lift the phone (can be turned off).
@@ -21,7 +21,8 @@ Built for the Samsung Galaxy S26; runs on any Android 14+ phone.
 - **Choose your alerts** — sound, vibration, flashlight and screen flash each have their own switch (e.g. lights only, no sound). At least one always stays on.
 - **"I found it" button** — in the app and on the notification; the alarm also stops on its own after 30 seconds.
 - **Setup checklist** — the app shows which permissions and battery settings still need attention.
-- **Simple main screen** — one big ON/OFF button; everything else is under the ☰ menu.
+- **Simple main screen** — one big 3D ON/OFF button (green = on, red = off); everything else is under the ☰ menu.
+- **Mic sensitivity slider** — one slider on the main screen tunes both whistle and clap detection, from "fewer false alarms" to "hears quieter sounds". A line on the mic-level bar shows how loud a sound must be.
 - **Follows your phone's theme** — light or dark, with your wallpaper colours.
 - **App icon** — white phone with sound waves on orange; supports One UI / Android themed icons.
 - **Version shown on screen** — next to the title, so you can tell at a glance which build is installed.
@@ -38,6 +39,7 @@ Built for the Samsung Galaxy S26; runs on any Android 14+ phone.
 | **Alarm** | Plays the chosen sound with vibration and a high-priority notification. Short clips repeat with a short pause. |
 | **Clap detector** | Works in 8 ms slices. A clap must rise sharply above the background noise, die away within 150 ms, and be bright (high-frequency, unlike a knock or door thud). Three claps with gaps of 0.15–0.8 s, within 2× of each other, start the alarm; 3 s cooldown. |
 | **In-use pause** | About twice a second the listener checks whether the screen is on and unlocked; if so it skips analysis and resets both detectors. SoundFinder's own screen is exempt so it can be tested. |
+| **Sensitivity** | One value from 0 to 100% sets each detector's thresholds. 50% is the original tuning. Whistle: loudness −40 → −60 dBFS and tone purity 0.55 → 0.35. Clap: loudness −25 → −45 dBFS and rise above room noise 20 → 10 dB. |
 | **Pickup detector** | Watches the accelerometer while the alarm sounds; a tilt of 25° or more, or a sharp movement, stops the alarm. |
 | **Flashlight** | Blinks at 1.25 Hz — below the 3 Hz photosensitivity threshold. |
 | **Alarm screen** | Opened by the notification's full-screen intent, so it appears over the lock screen without unlocking. Alternates white/black at 1.25 Hz at full brightness (that window only), and closes when the alarm stops. |

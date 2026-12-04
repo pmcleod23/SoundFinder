@@ -81,11 +81,24 @@ object Prefs {
             .getOrDefault(Trigger.WHISTLE)
     fun setTrigger(ctx: Context, t: Trigger) { sp(ctx).edit().putString(KEY_TRIGGER, t.name).apply() }
 
-    fun clapSensitivity(ctx: Context): ClapDetector.Sensitivity =
-        runCatching { ClapDetector.Sensitivity.valueOf(sp(ctx).getString(KEY_CLAP_SENS, null) ?: "") }
-            .getOrDefault(ClapDetector.Sensitivity.NORMAL)
-    fun setClapSensitivity(ctx: Context, s: ClapDetector.Sensitivity) {
-        sp(ctx).edit().putString(KEY_CLAP_SENS, s.name).apply()
+    private const val KEY_SENSITIVITY = "sensitivity"
+
+    /**
+     * Mic sensitivity, 0.0 (least) .. 1.0 (most), shared by whistle and clap detection.
+     * Carries over a v1.6 clap setting: Low -> 0.0, Normal -> 0.5, High -> 1.0.
+     */
+    fun sensitivity(ctx: Context): Double {
+        val p = sp(ctx)
+        if (p.contains(KEY_SENSITIVITY)) return p.getFloat(KEY_SENSITIVITY, 0.5f).toDouble()
+        return when (p.getString(KEY_CLAP_SENS, null)) {
+            "LOW" -> 0.0
+            "HIGH" -> 1.0
+            else -> SensitivityMap.DEFAULT
+        }
+    }
+
+    fun setSensitivity(ctx: Context, s: Double) {
+        sp(ctx).edit().putFloat(KEY_SENSITIVITY, s.coerceIn(0.0, 1.0).toFloat()).remove(KEY_CLAP_SENS).apply()
     }
 
     /** Remembers which runtime permissions we've already prompted for. */
