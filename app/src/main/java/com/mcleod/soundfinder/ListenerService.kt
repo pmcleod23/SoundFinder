@@ -2,6 +2,7 @@ package com.mcleod.soundfinder
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -14,6 +15,7 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.IBinder
+import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,7 +60,19 @@ class ListenerService : Service() {
 
         private val _lastDetection = MutableStateFlow<Long?>(null)
         val lastDetection: StateFlow<Long?> = _lastDetection.asStateFlow()
+
+        /** True while detection is paused because the phone is being used. */
+        private val _paused = MutableStateFlow(false)
+        val paused: StateFlow<Boolean> = _paused.asStateFlow()
+
+        /** Set by MainActivity: while SoundFinder itself is on screen, keep listening (for testing). */
+        @Volatile var appVisible = false
+
+        /** Re-check "in use" every 8 frames (~0.5 s): screen/lock state changes slowly. */
+        private const val IN_USE_CHECK_FRAMES = 8
     }
+
+    private var framesSinceCheck = IN_USE_CHECK_FRAMES
 
     private var detector = WhistleDetector(sampleRate = SAMPLE_RATE, frameSize = FRAME_SIZE)
     private var clapDetector = ClapDetector(SAMPLE_RATE)
@@ -159,6 +173,26 @@ class ListenerService : Service() {
             return
         }
 
+        // Pause while the phone is in use (screen on and unlocked): videos, music and games
+        // played through the speaker are full of whistle-like tones and clap-like hits, and
+        // a phone in your hand isn't lost. SoundFinder's own screen is exempt so it can be tested.
+        if (++framesSinceCheck >= IN_USE_CHECK_FRAMES) {
+            framesSinceCheck = 0
+            val nowPaused = Prefs.pauseWhenInUse(this) && !appVisible && phoneInUse()
+            if (nowPaused != _paused.value) {
+                _paused.value = nowPaused
+                // Start fresh either way, so half a pattern heard before can't complete after.
+                detector = WhistleDetector(sampleRate = SAMPLE_RATE, frameSize = FRAME_SIZE)
+                clapDetector = ClapDetector(SAMPLE_RATE, clapSensitivity)
+                Log.i(TAG, if (nowPaused) "Paused: phone in use" else "Resumed listening")
+                getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
+            }
+        }
+        if (_paused.value) {
+            _pitchHz.value = null
+            return
+        }
+
         // Pick up Settings changes (in-memory reads; cheap at 15 per second).
         val wanted = Prefs.trigger(this)
         if (wanted != trigger) {
@@ -195,7 +229,13 @@ class ListenerService : Service() {
         }
     }
 
+    /** Screen on and past the lock screen. */
+    private fun phoneInUse(): Boolean =
+        getSystemService(PowerManager::class.java).isInteractive &&
+            !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+
     override fun onDestroy() {
+        _paused.value = false
         active = false
         captureThread?.join(500)
         captureThread = null
@@ -226,7 +266,13 @@ class ListenerService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("SoundFinder is listening")
-            .setContentText(if (trigger == Prefs.Trigger.CLAP) "Clap 3 times to find your phone" else "Whistle to find your phone")
+            .setContentText(
+                when {
+                    _paused.value -> "Paused while you're using the phone"
+                    trigger == Prefs.Trigger.CLAP -> "Clap 3 times to find your phone"
+                    else -> "Whistle to find your phone"
+                }
+            )
             .setOngoing(true)
             .setContentIntent(openApp)
             .addAction(0, "Stop", stop)

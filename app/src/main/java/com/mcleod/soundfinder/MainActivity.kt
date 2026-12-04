@@ -85,6 +85,12 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumeTick.intValue++
+        ListenerService.appVisible = true
+    }
+
+    override fun onPause() {
+        ListenerService.appVisible = false
+        super.onPause()
     }
 }
 
@@ -216,6 +222,7 @@ fun SettingsScreen(resumeTick: Int, onBack: () -> Unit) {
     var vibrate by remember { mutableStateOf(Prefs.vibrate(context)) }
     var flashScreen by remember { mutableStateOf(Prefs.flashScreen(context)) }
     var trigger by remember { mutableStateOf(Prefs.trigger(context)) }
+    var pauseInUse by remember { mutableStateOf(Prefs.pauseWhenInUse(context)) }
     var clapSensitivity by remember { mutableStateOf(Prefs.clapSensitivity(context)) }
 
     // System sound picker (alarms, ringtones, notifications already on the phone).
@@ -365,6 +372,15 @@ fun SettingsScreen(resumeTick: Int, onBack: () -> Unit) {
                 SettingSwitch("Stop when phone is picked up", stopOnPickup) {
                     stopOnPickup = it; Prefs.setStopOnPickup(context, it)
                 }
+                SettingSwitch("Pause while I'm using the phone", pauseInUse) {
+                    pauseInUse = it; Prefs.setPauseWhenInUse(context, it)
+                }
+                Text(
+                    "Stops videos and music on the phone from setting off the alarm. " +
+                        "Listening resumes when the screen locks. SoundFinder keeps listening " +
+                        "while it's open, so you can test it.",
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
 
             SetupSection(resumeTick, flashScreen)

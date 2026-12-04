@@ -64,6 +64,13 @@ object Prefs {
     fun flashScreen(ctx: Context): Boolean = sp(ctx).getBoolean(KEY_SCREEN_FLASH, true)
     fun setFlashScreen(ctx: Context, on: Boolean) { sp(ctx).edit().putBoolean(KEY_SCREEN_FLASH, on).apply() }
 
+    private const val KEY_PAUSE_IN_USE = "pause_when_in_use"
+
+    fun pauseWhenInUse(ctx: Context): Boolean = sp(ctx).getBoolean(KEY_PAUSE_IN_USE, true)
+    fun setPauseWhenInUse(ctx: Context, on: Boolean) {
+        sp(ctx).edit().putBoolean(KEY_PAUSE_IN_USE, on).apply()
+    }
+
     enum class Trigger { WHISTLE, CLAP }
 
     private const val KEY_TRIGGER = "trigger"
