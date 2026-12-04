@@ -4,7 +4,7 @@ Find your phone by whistling or clapping. SoundFinder listens in the background 
 
 Built for the Samsung Galaxy S26; runs on any Android 14+ phone.
 
-**Current version:** 1.6.7 — download the APK from [Releases](https://github.com/pmcleod23/SoundFinder/releases).
+**Current version:** 1.6.9 — download the APK from [Releases](https://github.com/pmcleod23/SoundFinder/releases).
 
 ---
 
@@ -21,13 +21,14 @@ Built for the Samsung Galaxy S26; runs on any Android 14+ phone.
 - **Choose your alerts** — sound, vibration, flashlight and screen flash each have their own switch (e.g. lights only, no sound). At least one always stays on.
 - **"I found it" button** — in the app and on the notification; the alarm also stops on its own after 30 seconds.
 - **Setup checklist** — the app shows which permissions and battery settings still need attention.
-- **Simple main screen** — one big 3D ON/OFF button (green = on, red = off); everything else is under the ☰ menu.
+- **Simple main screen** — one big 3D ON/OFF button (green = on, red = off) that sends out water-like ripples when tapped; everything else is under the ☰ menu.
 - **Mic sensitivity slider** — one slider on the main screen tunes both whistle and clap detection, from "fewer false alarms" to "hears quieter sounds". A line on the mic-level bar shows how loud a sound must be.
 - **3D look throughout** — raised cards, 3D toggle switches, radio buttons, push buttons and knobs on the main and Settings screens, and a big 3D red "I found it" button during the alarm.
 - **Follows your phone's theme** — light or dark, with your wallpaper colours.
 - **App icon** — white phone with sound waves on orange; supports One UI / Android themed icons.
 - **Version shown on screen** — next to the title, so you can tell at a glance which build is installed.
-- **Private by design** — no internet permission. Audio is analysed on the phone in real time and never recorded, stored or sent anywhere.
+- **In-app updates** — Settings → About → **Check for updates** asks GitHub for the newest release and, if there is one, downloads, verifies and installs it (Android asks you to confirm).
+- **Private by design** — the only network connection is to GitHub, and only when you tap Check for updates or Download and install. Audio is analysed on the phone in real time and never recorded, stored or sent anywhere.
 
 ---
 
@@ -44,6 +45,7 @@ Built for the Samsung Galaxy S26; runs on any Android 14+ phone.
 | **Pickup detector** | Watches the accelerometer while the alarm sounds; a tilt of 25° or more, or a sharp movement, stops the alarm. |
 | **Flashlight** | Blinks at 1.25 Hz — below the 3 Hz photosensitivity threshold. |
 | **Alarm screen** | Opened by the notification's full-screen intent, so it appears over the lock screen without unlocking. Alternates white/black at 1.25 Hz at full brightness (that window only), and closes when the alarm stops. |
+| **Updater** | The app's only network code (`Updater.kt`), run only when you tap a button. It reads `api.github.com/repos/pmcleod23/SoundFinder/releases/latest`, compares the tag with the installed version, downloads the release's APK into the app's private cache, and checks its SHA-256 against the digest GitHub publishes for that file (a mismatch is deleted). Android's installer then asks you to confirm, and only accepts an APK signed with the same key as the installed app. |
 
 The detectors are plain Kotlin with unit tests (`WhistleDetectorTest`, `PickupDetectorTest`).
 
@@ -59,6 +61,12 @@ SoundFinder isn't on the Play Store; it's installed from an APK file.
 4. If Play Protect warns about an unknown developer, choose **More details → Install anyway**.
 
 Updates install over the top of the existing app, keeping your settings.
+
+## Updates
+
+From version 1.6.8, open **☰ → About → Check for updates**. If a newer release is on [GitHub](https://github.com/pmcleod23/SoundFinder/releases), tap **Download and install**. The first time, Android asks you to allow SoundFinder to **install unknown apps**; turn it on, go back and tap Download and install again. Updating closes the app, so open it and turn listening back **ON** afterwards.
+
+Source code and every release: **https://github.com/pmcleod23/SoundFinder**
 
 ---
 
@@ -88,8 +96,10 @@ Then tap the big **OFF** button so it reads **ON**. A "SoundFinder is listening"
 | Vibrate | Vibrate with the alarm |
 | Ignore battery optimisations | Keep the listener running |
 | Full-screen intent | Show the flashing alarm screen over the lock screen |
+| Internet | Update checks and downloads — GitHub only, only when you tap the button |
+| Install packages | Install an update you've downloaded and confirmed |
 
-No internet, location, contacts, storage or camera access.
+No location, contacts, storage or camera access. No analytics, ads or tracking.
 
 ---
 

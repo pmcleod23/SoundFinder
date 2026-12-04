@@ -16,7 +16,13 @@
     <!-- Lets the alarm open the flashing screen over the lock screen. Android 14+ may require
          the user to allow it in Settings (Setup checklist links there). -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
-    <!-- Deliberately NO android.permission.INTERNET: audio cannot leave the device. -->
+    <!-- Internet is used ONLY by Updater.kt, ONLY when the user taps "Check for updates" or
+         "Download and install", and ONLY to contact GitHub (github.com/pmcleod23/SoundFinder).
+         Audio is never recorded or sent; the listener has no network code. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Lets the updater hand a downloaded, checksum-verified update to Android's installer.
+         The user must allow "Install unknown apps" and confirm every install. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:allowBackup="true"
@@ -58,6 +64,11 @@
 
         <receiver
             android:name=".StopAlarmReceiver"
+            android:exported="false" />
+
+        <!-- Receives the result of an update install (or Android's "confirm install" request). -->
+        <receiver
+            android:name=".UpdateInstallReceiver"
             android:exported="false" />
     </application>
 

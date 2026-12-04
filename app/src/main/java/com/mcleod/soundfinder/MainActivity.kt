@@ -84,6 +84,12 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.mutableFloatStateOf
 import kotlin.math.roundToInt
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.toggleable
@@ -444,10 +450,7 @@ fun SettingsScreen(resumeTick: Int, onBack: () -> Unit) {
                     if (pitch != null) "Whistle tone now: $pitch Hz" else "Whistle tone now: -",
                     style = MaterialTheme.typography.bodySmall
                 )
-                Text(
-                    "No internet access. Audio is analysed on the phone and never recorded.",
-                    style = MaterialTheme.typography.bodySmall
-                )
+                UpdateSection(remember { appVersion(context) })
             }
         }
     }
@@ -480,9 +483,34 @@ private fun PowerButton(on: Boolean, onClick: () -> Unit) {
     val dark by animateColorAsState(if (on) OnGreenDark else OffRedDark, label = "dark")
     val sizePx = with(LocalDensity.current) { 200.dp.toPx() }
 
+    // Water ripple: each tap sends WAVES rings outward from the dome's edge, like a stone
+    // dropped in a pond. Rings take the button's (new) colour, thin out and fade as they spread.
+    var taps by remember { mutableIntStateOf(0) }
+    val wave = remember { Animatable(1f) }
+    LaunchedEffect(taps) {
+        if (taps == 0) return@LaunchedEffect
+        wave.snapTo(0f)
+        wave.animateTo(1f, tween(RIPPLE_MS, easing = LinearEasing))
+    }
+
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
+            // Drawn before size/clip so the rings can spread beyond the button.
+            .drawBehind {
+                val edge = size.minDimension / 2f
+                for (i in 0 until WAVES) {
+                    // Stagger the rings; each one travels over the same distance.
+                    val t = ((wave.value * (1f + WAVE_GAP * (WAVES - 1))) - i * WAVE_GAP).coerceIn(0f, 1f)
+                    if (t <= 0f || t >= 1f) continue
+                    val eased = 1f - (1f - t) * (1f - t) // fast at first, slowing like a real wave
+                    drawCircle(
+                        color = base.copy(alpha = 0.55f * (1f - t)),
+                        radius = edge + eased * edge * 0.9f,
+                        style = Stroke(width = (10f - 8f * t).dp.toPx())
+                    )
+                }
+            }
             .size(200.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .shadow(elevation, CircleShape, ambientColor = dark, spotColor = dark)
@@ -504,7 +532,7 @@ private fun PowerButton(on: Boolean, onClick: () -> Unit) {
                 indication = ripple(color = Color.White),
                 role = Role.Button,
                 onClickLabel = if (on) "Stop listening" else "Start listening",
-                onClick = onClick
+                onClick = { taps++; onClick() }
             )
     ) {
         // Gloss highlight across the upper part of the dome.
@@ -531,6 +559,10 @@ private fun PowerButton(on: Boolean, onClick: () -> Unit) {
         )
     }
 }
+
+private const val RIPPLE_MS = 1600
+private const val WAVES = 3
+private const val WAVE_GAP = 0.22f
 
 /**
  * Round grey slider knob with the same lighting as the ON/OFF dome: drop shadow, radial
