@@ -56,6 +56,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.animation.animateColorAsState
@@ -186,11 +187,8 @@ fun MainScreen(resumeTick: Int, onMenu: () -> Unit) {
             if (!setupDone) SetupSection(resumeTick, flashScreen)
 
             if (alarmPlaying) {
-                Button(
-                    onClick = { Alarm.stop(context) },
-                    modifier = Modifier.fillMaxWidth().height(64.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) { Text("I found it - stop alarm", fontSize = 18.sp) }
+                FoundButton3D("I found it - stop alarm", height = 64.dp, fontSize = 20.sp) { Alarm.stop(context) }
+
             }
 
             // The big on/off button.
@@ -462,9 +460,9 @@ fun SettingsScreen(resumeTick: Int, onBack: () -> Unit) {
 internal val OnGreen = Color(0xFF2E9E44)
 internal val OnGreenLight = Color(0xFF7BE08E)
 internal val OnGreenDark = Color(0xFF145A24)
-private val OffRed = Color(0xFFD32F2F)
-private val OffRedLight = Color(0xFFFF8A80)
-private val OffRedDark = Color(0xFF7F1414)
+internal val OffRed = Color(0xFFD32F2F)
+internal val OffRedLight = Color(0xFFFF8A80)
+internal val OffRedDark = Color(0xFF7F1414)
 
 /**
  * A domed, 3D-looking round button: drop shadow underneath, a radial gradient lit from the
@@ -682,6 +680,60 @@ internal fun Button3D(onClick: () -> Unit, content: @Composable () -> Unit) {
             LocalContentColor provides Color(0xFF212121),
             LocalTextStyle provides MaterialTheme.typography.labelLarge
         ) { content() }
+    }
+}
+
+/**
+ * Big raised red "I found it" button: red pill lit from the top (same palette as the OFF dome),
+ * strong drop shadow, a gloss band across the top half and bold white text. Sinks when pressed.
+ */
+@Composable
+internal fun FoundButton3D(
+    label: String,
+    height: Dp,
+    fontSize: TextUnit,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, label = "press")
+    val elevation by animateDpAsState(if (pressed) 3.dp else 12.dp, label = "shadow")
+    val pill = RoundedCornerShape(50)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .shadow(elevation, pill, ambientColor = OffRedDark, spotColor = OffRedDark)
+            .clip(pill)
+            .background(Brush.verticalGradient(0.0f to OffRedLight, 0.45f to OffRed, 1.0f to OffRedDark))
+            .border(1.5.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), OffRedDark)), pill)
+            .clickable(
+                interactionSource = interaction,
+                indication = ripple(color = Color.White),
+                role = Role.Button,
+                onClick = onClick
+            )
+    ) {
+        // Gloss across the upper half.
+        Box(
+            Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 3.dp, start = 16.dp, end = 16.dp)
+                .fillMaxWidth()
+                .height(height * 0.42f)
+                .clip(pill)
+                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0f))))
+        )
+        Text(
+            label,
+            color = Color.White,
+            fontSize = fontSize,
+            fontWeight = FontWeight.ExtraBold,
+            style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 3f), 6f))
+        )
     }
 }
 

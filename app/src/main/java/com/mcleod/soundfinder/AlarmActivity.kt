@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -79,11 +77,8 @@ private fun FlashingScreen(onFound: () -> Unit) {
             modifier = Modifier.padding(32.dp)
         ) {
             Text("Here I am!", color = fg, fontSize = 40.sp, fontWeight = FontWeight.Bold)
-            Button(
-                onClick = onFound,
-                modifier = Modifier.fillMaxWidth().height(72.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))
-            ) { Text("I found it", fontSize = 24.sp, color = Color.White) }
+            FoundButton3D("I found it", height = 80.dp, fontSize = 28.sp, onClick = onFound)
+
         }
     }
 }
