@@ -128,8 +128,8 @@ Release builds are signed with **Build → Generate Signed App Bundle / APK**. T
 | Version | Planned |
 |---|---|
 | Next (waiting on sound clips) | More built-in alert sounds · a one-time "found it" sound on pickup |
-| 1.7 | Optional photo clue: front + rear photo sent by text to a chosen number (off by default) |
-| 1.8 | Custom recorded word trigger |
+| 1.7 | Custom recorded trigger: record your own word or whistle and SoundFinder listens for it |
+| 1.8 | Optional photo clue: front + rear photo sent by text to a chosen number (off by default) |
 
 ---
 
